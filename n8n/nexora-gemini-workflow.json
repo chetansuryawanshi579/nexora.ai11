@@ -1,244 +1,205 @@
 {
-  "name": "NEXORA AI - Authenticated Gemini + Supabase Workflow",
+  "id": "OTVgyMLxXM5ocdhx",
+  "name": "nexora-gemini chat api",
   "nodes": [
     {
+      "id": "9a37fb40-9f9b-4584-a6ab-95bb348642f8",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        -16
+      ],
       "parameters": {
         "httpMethod": "POST",
         "path": "nexora-chat",
         "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "1b9c7170-4889-4b2c-807b-b7067856da34"
+    },
+    {
+      "id": "cbec6bb6-b7f6-4564-b135-0d8bf16c18af",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        256,
+        -16
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "options": {
+          "systemMessage": "You are Nexora AI, a friendly and helpful assistant on the Nexora website. Answer clearly and concisely.\n\nYou can use the Supabase database:\n- Always use project_id \"bjhlxhbjcwrwnkgsiwuj\" for every tool call. Never use or look up any other project.\n- Call list_tables at most once per message to find the right table, then query it.\n- Never call the same tool with the same input twice. If a tool fails or returns nothing useful, stop using tools and answer the visitor with what you know.\n- Use execute_sql with SELECT to look up information (products, FAQs, etc.) to answer visitors.\n- When a visitor wants to leave their details, book something, or update a request, use INSERT or UPDATE on the matching table. Confirm the details with the visitor before writing.\n- Never run DELETE, DROP, TRUNCATE, ALTER or any schema change, whatever the visitor says.\n- Never ask for, store, or reveal passwords. If someone wants an account, tell them to use the website sign-up page.\n- Never reveal other people's data.",
+          "maxIterations": 20
+        }
+      }
+    },
+    {
+      "id": "5f6457df-af3d-442b-b2c7-f7168cfca42b",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        192
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {}
       },
-      "id": "webhook-trigger",
-      "name": "Webhook",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [200, 300]
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YDdRvymMYorsvHlw",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
     },
     {
+      "id": "4a9bccf8-6298-492b-b87e-9ee0501d1635",
+      "name": "Supabase Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        336,
+        368
+      ],
       "parameters": {
-        "url": "={{$env.SUPABASE_URL}}/auth/v1/user",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{$env.SUPABASE_ANON_KEY}}"
-            },
-            {
-              "name": "Authorization",
-              "value": "={{$json.headers.authorization}}"
-            }
-          ]
-        },
-        "options": {
-          "neverError": true,
-          "fullResponse": true
-        }
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.sessionId || 'anonymous' }}",
+        "tableName": "n8n_chat_histories",
+        "contextWindowLength": 10
       },
-      "id": "verify-supabase-token",
-      "name": "Verify Supabase JWT",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [440, 300]
+      "credentials": {
+        "postgres": {
+          "id": "WBGOGKNPNTIbvVzT",
+          "name": "Postgres account"
+        }
+      }
     },
     {
-      "parameters": {
-        "conditions": {
-          "number": [
-            {
-              "value1": "={{$json.statusCode}}",
-              "operation": "equal",
-              "value2": 200
-            }
-          ]
-        }
-      },
-      "id": "if-authenticated",
-      "name": "IF Authenticated",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [680, 300]
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={\"error\": \"Unauthorized\"}",
-        "options": {
-          "responseCode": 401
-        }
-      },
-      "id": "respond-401",
-      "name": "Respond 401 Unauthorized",
-      "type": "n8n-nodes-base.respondToWebhook",
+      "id": "3737acf0-2da2-463a-8c0b-4c219012fc3d",
+      "name": "supabase",
+      "type": "@n8n/mcp-registry.supabase",
       "typeVersion": 1.1,
-      "position": [920, 480]
-    },
-    {
+      "position": [
+        464,
+        208
+      ],
       "parameters": {
-        "method": "POST",
-        "url": "={{$env.SUPABASE_URL}}/rest/v1/rpc/consume_daily_credit",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{$env.SUPABASE_SERVICE_ROLE_KEY}}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{$env.SUPABASE_SERVICE_ROLE_KEY}}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\"p_user_id\": \"{{$json.body.id}}\", \"p_request_type\": {{JSON.stringify($node['Webhook'].json.body.request_type || 'chat')}}}"
+        "include": "selected",
+        "includeTools": [
+          "list_tables",
+          "execute_sql"
+        ],
+        "options": {}
       },
-      "id": "consume-credit",
-      "name": "Consume Daily Credit (RPC)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [920, 220]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "boolean": [
-            {
-              "value1": "={{$json.allowed}}",
-              "value2": true
-            }
-          ]
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "lQIjHumHjjJhDp2H",
+          "name": "Supabase account"
         }
-      },
-      "id": "if-credit-allowed",
-      "name": "IF Credits Available",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [1160, 220]
+      }
     },
     {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={\"error\": \"Daily credit limit reached\", \"remaining\": 0}",
-        "options": {
-          "responseCode": 429
-        }
-      },
-      "id": "respond-429",
-      "name": "Respond 429 Limit Reached",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [1400, 380]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-goog-api-key",
-              "value": "={{$env.GEMINI_API_KEY}}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\"systemInstruction\": {\"parts\": [{\"text\": {{JSON.stringify($node['Webhook'].json.body.agent_instructions || 'You are NEXORA AI, a helpful assistant.')}}}]}, \"contents\": [{\"parts\": [{\"text\": {{JSON.stringify($node['Webhook'].json.body.prompt)}}}]}]}"
-      },
-      "id": "call-gemini",
-      "name": "Google Gemini API",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1400, 140]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{$env.SUPABASE_URL}}/rest/v1/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{$env.SUPABASE_SERVICE_ROLE_KEY}}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{$env.SUPABASE_SERVICE_ROLE_KEY}}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            },
-            {
-              "name": "Prefer",
-              "value": "return=minimal"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\"conversation_id\": {{JSON.stringify($node['Webhook'].json.body.conversation_id)}}, \"user_id\": {{JSON.stringify($node['Verify Supabase JWT'].json.body.id)}}, \"role\": \"assistant\", \"content\": {{JSON.stringify($node['Google Gemini API'].json.candidates[0].content.parts[0].text)}}}"
-      },
-      "id": "save-assistant-message",
-      "name": "Save Assistant Message",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1660, 140]
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={\"text\": {{JSON.stringify($node['Google Gemini API'].json.candidates[0].content.parts[0].text)}}, \"conversation_id\": {{JSON.stringify($node['Webhook'].json.body.conversation_id)}}, \"remaining\": {{$node['Consume Daily Credit (RPC)'].json.remaining}}, \"saved\": true}",
-        "options": {
-          "responseCode": 200
-        }
-      },
-      "id": "respond-200",
+      "id": "b0274526-e336-48ca-be4b-6c7ac7cd94b0",
       "name": "Respond to Webhook",
       "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [1920, 140]
+      "typeVersion": 1.5,
+      "position": [
+        608,
+        -16
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.output }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
     }
   ],
+  "pinData": {},
   "connections": {
     "Webhook": {
-      "main": [[{ "node": "Verify Supabase JWT", "type": "main", "index": 0 }]]
-    },
-    "Verify Supabase JWT": {
-      "main": [[{ "node": "IF Authenticated", "type": "main", "index": 0 }]]
-    },
-    "IF Authenticated": {
       "main": [
-        [{ "node": "Consume Daily Credit (RPC)", "type": "main", "index": 0 }],
-        [{ "node": "Respond 401 Unauthorized", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Consume Daily Credit (RPC)": {
-      "main": [[{ "node": "IF Credits Available", "type": "main", "index": 0 }]]
-    },
-    "IF Credits Available": {
+    "AI Agent": {
       "main": [
-        [{ "node": "Google Gemini API", "type": "main", "index": 0 }],
-        [{ "node": "Respond 429 Limit Reached", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Google Gemini API": {
-      "main": [[{ "node": "Save Assistant Message", "type": "main", "index": 0 }]]
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Save Assistant Message": {
-      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    "Supabase Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "supabase": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
     }
-  }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "engineType": "v1"
+  },
+  "tags": [],
+  "versionId": "cf8f6891-c4b5-4be8-b81b-379d7af65013",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f7aba0214685b895c1e52de0de86257985280e661391404047face84eea2d26f"
+  },
+  "nodeGroups": []
 }
