@@ -1,16 +1,6 @@
-# Chroma Prompt Playground
+# NEXORA AI
 
-built only front end of this master prompt using the colour theme of this image
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/358568ae-f29f-4835-bc05-558f84198f7d).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+NEXORA AI is an AI workspace for chatting, creating specialized agents, and automating work. The frontend is built with React, TypeScript, TanStack Start, and Tailwind CSS.
 
 ## Development
 

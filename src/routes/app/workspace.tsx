@@ -3,19 +3,25 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  ArrowUpRight,
+  Bot,
+  Clock3,
   Image,
+  LayoutDashboard,
   Lightbulb,
   ListChecks,
-  Brain,
+  Menu,
+  Settings2,
+  Workflow,
+  X,
   Download,
   LoaderCircle,
   MessageSquare,
-  FileText,
   Sparkles,
   Plus,
   Zap,
 } from "lucide-react";
-import { Glass, Logo, Pill } from "@/components/nexora/ui";
+import { Logo } from "@/components/nexora/ui";
 import { PromptBox } from "@/components/nexora/PromptBox";
 import { aiProviders, defaultAIProvider, type AIProvider } from "@/lib/ai-providers";
 import { generateWithAI } from "@/lib/ai";
@@ -36,7 +42,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
 import {
   FREE_PREVIEW_MESSAGES,
   PREVIEW_MESSAGE_COUNT_KEY,
@@ -59,23 +64,10 @@ export const Route = createFileRoute("/app/workspace")({
 type Msg = { role: "user" | "ai"; text: string };
 type GateReason = "message-limit" | "complex-task";
 
-const capabilities = [
-  {
-    icon: MessageSquare,
-    title: "Chat naturally, get personal advice",
-    description:
-      "Build a chatbot that understands everyday language and tailors advice to each person.",
-  },
-  {
-    icon: FileText,
-    title: "Make complex research easier",
-    description: "Create an app that analyzes research papers and summarizes the key ideas.",
-  },
-  {
-    icon: Sparkles,
-    title: "Create code, scripts, music & more",
-    description: "Explore ideas and generate creative content across different formats.",
-  },
+const suggestedPrompts = [
+  { icon: Image, label: "Create an image prompt" },
+  { icon: Lightbulb, label: "Brainstorm an idea" },
+  { icon: ListChecks, label: "Make a simple plan" },
 ];
 
 function Workspace() {
@@ -93,6 +85,7 @@ function Workspace() {
   const [previewCount, setPreviewCount] = useState(0);
   const [gateReason, setGateReason] = useState<GateReason>("message-limit");
   const [gateOpen, setGateOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     const storedCount = Number(sessionStorage.getItem(PREVIEW_MESSAGE_COUNT_KEY) ?? "0");
@@ -253,140 +246,214 @@ function Workspace() {
   };
 
   return (
-    <>
-      {!user && (
-        <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-5 py-4">
-          <Link to="/">
+    <div className="workspace-shell">
+      <aside
+        className={`workspace-sidebar ${sidebarOpen ? "sidebar-open" : ""}`}
+        aria-label="Workspace navigation"
+      >
+        <div className="workspace-brand">
+          <Link to="/" aria-label="Nexora AI home">
             <Logo />
           </Link>
-          <div className="flex items-center gap-2">
-            <Pill>Guest preview</Pill>
-            <Link
-              to="/auth"
-              className={buttonVariants({ className: "bg-gradient-primary shadow-glow" })}
-            >
-              Start free trial
+          <button
+            type="button"
+            className="sidebar-close"
+            aria-label="Close navigation"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X size={17} />
+          </button>
+        </div>
+        <button type="button" className="sidebar-new-chat" onClick={startNewChat}>
+          <Plus size={15} /> New chat
+        </button>
+        <nav className="workspace-nav">
+          <span className="workspace-nav-label">YOUR WORKSPACE</span>
+          <Link to="/app" onClick={() => setSidebarOpen(false)}>
+            <LayoutDashboard size={16} /> <span>Overview</span>
+          </Link>
+          <Link
+            to="/app/workspace"
+            activeProps={{ className: "active" }}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <MessageSquare size={16} /> <span>AI chat</span>
+          </Link>
+          <Link to="/app/agents" onClick={() => setSidebarOpen(false)}>
+            <Bot size={16} /> <span>AI agents</span>
+          </Link>
+          <Link to="/app/studio" onClick={() => setSidebarOpen(false)}>
+            <Sparkles size={16} /> <span>Agent Studio</span>
+          </Link>
+          <Link to="/app/workflows" onClick={() => setSidebarOpen(false)}>
+            <Workflow size={16} /> <span>Workflows</span>
+          </Link>
+          <Link to="/app/history" onClick={() => setSidebarOpen(false)}>
+            <Clock3 size={16} /> <span>History</span>
+          </Link>
+          <Link to="/app/settings" onClick={() => setSidebarOpen(false)}>
+            <Settings2 size={16} /> <span>Settings</span>
+          </Link>
+        </nav>
+        <div className="sidebar-preview-card">
+          <div className="sidebar-preview-heading">
+            <Sparkles size={14} /> <span>{user ? "Daily credits" : "Free preview"}</span>
+          </div>
+          <div className="sidebar-preview-meter" aria-hidden="true">
+            <span
+              style={{
+                width: `${user && quota ? Math.max(0, (quota.remaining / quota.daily_limit) * 100) : (previewCount / FREE_PREVIEW_MESSAGES) * 100}%`,
+              }}
+            />
+          </div>
+          <p>
+            {user
+              ? quota
+                ? `${quota.remaining} of ${quota.daily_limit} credits left today`
+                : "Loading your credits..."
+              : `${previewCount} of ${FREE_PREVIEW_MESSAGES} free replies used`}
+          </p>
+          {!user && (
+            <Link to="/auth" className="sidebar-signin">
+              Sign in to continue <ArrowUpRight size={13} />
+            </Link>
+          )}
+        </div>
+        <div className="sidebar-profile">
+          <Link to={user ? "/app/profile" : "/auth"} className="profile-row">
+            <span className="profile-avatar">{user?.email?.slice(0, 1).toUpperCase() ?? "N"}</span>
+            <span className="profile-copy">
+              <b>{user?.email ?? "Guest preview"}</b>
+              <small>{user ? "Connected workspace" : "10 free AI replies"}</small>
+            </span>
+            <ArrowUpRight size={14} />
+          </Link>
+        </div>
+      </aside>
+
+      <button
+        type="button"
+        className={`sidebar-backdrop ${sidebarOpen ? "visible" : ""}`}
+        aria-label="Close navigation"
+        onClick={() => setSidebarOpen(false)}
+      />
+
+      <div className="workspace-main">
+        <header className="workspace-topbar">
+          <button
+            type="button"
+            className="workspace-menu"
+            aria-label="Open navigation"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu size={18} />
+          </button>
+          <div className="workspace-crumb">
+            <span>Workspace</span><span aria-hidden="true">/</span><b>AI chat</b>
+          </div>
+          <div className="workspace-topbar-actions">
+            <span className="workspace-provider-pill">
+              <Sparkles size={12} />
+              {aiProviders.find((item) => item.id === provider)?.name ?? "Google Gemini"}
+            </span>
+            <span className="workspace-usage-pill">
+              <Zap size={12} />
+              {user
+                ? quota
+                  ? `${quota.remaining}/${quota.daily_limit} credits`
+                  : "Loading credits"
+                : `${previewCount}/${FREE_PREVIEW_MESSAGES} free`}
+            </span>
+            <button type="button" className="workspace-icon-button" onClick={startNewChat} aria-label="New chat">
+              <Plus size={16} />
+            </button>
+            <button type="button" className="workspace-icon-button" onClick={exportChat} aria-label="Export conversation">
+              <Download size={15} />
+            </button>
+            <Link to={user ? "/pricing" : "/auth"} className="workspace-account-link">
+              {user ? "Plans" : "Sign in"} <ArrowUpRight size={13} />
             </Link>
           </div>
         </header>
-      )}
-      <div className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-3xl flex-col px-4 pb-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Pill>
-            {aiProviders.find((item) => item.id === provider)?.name ?? "Google Gemini"} ·
-            Orchestrator
-          </Pill>
-          <Pill>
-            <Zap className="size-3 text-highlight" />
-            {user
-              ? quota
-                ? `${quota.remaining}/${quota.daily_limit} credits left`
-                : "Loading credits..."
-              : `Free messages: ${previewCount}/${FREE_PREVIEW_MESSAGES}`}
-          </Pill>
-        </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={startNewChat}>
-            <Pill className="cursor-pointer hover:bg-accent">
-              <Plus className="size-3" />
-              New Chat
-            </Pill>
-          </button>
-          <button type="button" onClick={exportChat}>
-            <Pill className="cursor-pointer hover:bg-accent">
-              <Download className="size-3" />
-              Export
-            </Pill>
-          </button>
-        </div>
-      </div>
 
-      <div className="flex-1 space-y-4">
-        {msgs.length === 0 ? (
-          <div className="flex flex-col items-center pt-10 text-center">
-            <span className="orb size-16" />
-            <h1 className="mt-5 text-2xl">Ready to Create Something New?</h1>
-            <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-              {user
-                ? "Your conversations are saved automatically and powered by Google Gemini."
-                : `Try ${FREE_PREVIEW_MESSAGES} free messages. Complex app builds and multi-step work require an account.`}
-            </p>
-            <div className="mt-8 grid w-full gap-3 sm:grid-cols-3">
-              {[
-                [Image, "Image Prompts", "Craft detailed prompts for image models."],
-                [Lightbulb, "Brainstorm", "Generate ideas for anything."],
-                [ListChecks, "Make a plan", "Break a goal into steps."],
-              ].map(([I, t, d]) => {
-                const Icon = I as typeof Image;
-                return (
-                  <Glass key={t as string} className="p-4 text-left">
-                    <Icon className="size-4 text-highlight" />
-                    <p className="mt-3 text-sm font-medium">{t as string}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{d as string}</p>
-                  </Glass>
-                );
-              })}
-            </div>
-            <h2 className="mt-10 text-left text-sm font-medium">What you can build with AI</h2>
-            <div className="mt-3 grid w-full gap-3 text-left sm:grid-cols-3">
-              {capabilities.map(({ icon: Icon, title, description }) => (
-                <Glass key={title} className="p-4">
-                  <Icon className="size-4 text-highlight" />
-                  <p className="mt-3 text-sm font-medium">{title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-                </Glass>
-              ))}
-            </div>
-          </div>
-        ) : (
-          msgs.map((m, i) => (
-            <div
-              key={i}
-              className={
-                m.role === "user"
-                  ? "ml-auto max-w-[80%] rounded-2xl bg-gradient-primary px-4 py-3 text-sm text-primary-foreground"
-                  : "glass max-w-[85%] rounded-2xl px-4 py-3 text-sm"
-              }
-            >
-              {m.role === "ai" && (
-                <div className="mb-1 flex items-center gap-1.5 text-xs text-highlight">
-                  <Brain className="size-3" />
-                  NEXORA AI (Gemini)
+        <main className={`chat-stage ${msgs.length ? "has-messages" : ""}`}>
+          <div className="chat-column">
+            {msgs.length === 0 ? (
+              <div className="welcome-state">
+                <div className="welcome-symbol"><Sparkles size={22} /></div>
+                {!user && <span className="section-kicker">YOUR FIRST 10 REPLIES ARE FREE</span>}
+                <h1>What can I help you<br /><em>accomplish today?</em></h1>
+                <p>
+                  {user
+                    ? "Bring a question, a project, or a process you want to improve. Your conversations are saved to your workspace."
+                    : "Start with a question, a thought, or something you’re working through. Sign in after 10 successful replies to keep going."}
+                </p>
+                <div className="prompt-chips" aria-label="Try a suggested prompt">
+                  {suggestedPrompts.map(({ icon: SuggestionIcon, label: prompt }) => {
+                    return (
+                      <button
+                        type="button"
+                        key={prompt}
+                        onClick={() => void send(prompt, provider, { id: "auto" })}
+                        disabled={pending}
+                      >
+                        <SuggestionIcon size={14} /> {prompt} <ArrowUpRight size={12} />
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-              <div className="whitespace-pre-wrap">{m.text}</div>
+              </div>
+            ) : (
+              <div className="workspace-messages" aria-live="polite">
+                {msgs.map((message, index) => (
+                  <article className={`workspace-message-row ${message.role}`} key={`${index}-${message.role}`}>
+                    <div className="workspace-message-avatar">
+                      {message.role === "ai" ? <Sparkles size={14} /> : "Y"}
+                    </div>
+                    <div className="workspace-message-body">
+                      <span className="workspace-message-name">{message.role === "ai" ? "NEXORA AI" : "You"}</span>
+                      <p>{message.text}</p>
+                    </div>
+                  </article>
+                ))}
+                {pending && (
+                  <div className="assistant-loading" role="status">
+                    <LoaderCircle className="size-4 animate-spin" />
+                    {aiProviders.find((item) => item.id === provider)?.name ?? "AI"} is responding...
+                  </div>
+                )}
+              </div>
+            )}
+
+            {quota && quota.remaining <= 0 && (
+              <div className="workspace-quota-notice" role="status">
+                Daily limit reached ({quota.used_today}/{quota.daily_limit} credits used today).{" "}
+                <Link to="/pricing">Explore plans</Link> or come back after the daily reset.
+              </div>
+            )}
+
+            <div className="workspace-composer">
+              <PromptBox
+                placeholder="Ask Nexora AI anything..."
+                onSend={send}
+                onProviderChange={setProvider}
+                customAgents={userAgents}
+                disabled={pending}
+              />
             </div>
-          ))
-        )}
-        {pending && (
-          <div className="glass flex w-fit items-center gap-2 rounded-2xl px-4 py-3 text-sm text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" />
-            {aiProviders.find((item) => item.id === provider)?.name ?? "AI"} is responding...
+            <div className="chat-disclaimer">
+              <ShieldCheck size={13} />
+              <span>
+                {user
+                  ? "Your conversations are saved in your Nexora workspace."
+                  : "10 free AI replies. Sign in after your preview to continue."}
+              </span>
+              {msgs.length > 0 && <button type="button" onClick={startNewChat}>New conversation</button>}
+            </div>
           </div>
-        )}
+        </main>
       </div>
 
-      {quota && quota.remaining <= 0 && (
-        <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          Daily limit reached ({quota.used_today}/{quota.daily_limit} credits used today).{" "}
-          <Link to="/pricing" className="underline">
-            Upgrade to Premium
-          </Link>{" "}
-          or wait until midnight IST for your daily reset.
-        </div>
-      )}
-
-      <div className="sticky bottom-0 mt-6">
-        <PromptBox
-          placeholder="Ask anything..."
-          onSend={send}
-          onProviderChange={setProvider}
-          customAgents={userAgents}
-          disabled={pending}
-        />
-      </div>
-      </div>
       {!user && (
         <AlertDialog open={gateOpen} onOpenChange={setGateOpen}>
           <AlertDialogContent className="glass">
@@ -413,6 +480,6 @@ function Workspace() {
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </>
+    </div>
   );
 }
